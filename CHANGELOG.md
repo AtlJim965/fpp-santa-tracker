@@ -144,6 +144,14 @@ heading when the change is released.
 * A word that only just fits a line no longer has its comma split onto the
   next line ("WISCONSIN" / "USA" instead of "WISCONSIN" / ", USA").
 
+### Fixed
+
+* Between stops Santa now flies the shortest way over the globe. On the
+  last leg, from the Chatham Islands to the North Pole, he was drawn passing
+  Florida (and the map zoomed in near your town); now he flies north over
+  the Pacific. The flight from the North Pole to his first stop had the same
+  problem.
+
 ## 2026-10-13
 
 ### Added

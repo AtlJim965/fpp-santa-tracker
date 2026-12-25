@@ -442,13 +442,24 @@ def place(d):
 
 
 def interpolate(a, b, frac):
-    lat = a["lat"] + (b["lat"] - a["lat"]) * frac
-    dl = b["lng"] - a["lng"]
-    if dl > 180:
-        dl -= 360
-    elif dl < -180:
-        dl += 360
-    return lat, (a["lng"] + dl * frac + 540) % 360 - 180
+    """The point frac of the way from a to b along the shortest path over the
+    globe (a great circle). Straight lines in latitude/longitude went badly
+    wrong to and from the North Pole: on the last leg, Chatham Islands to the
+    Pole, Santa was drawn passing Florida."""
+    p1, l1 = math.radians(a["lat"]), math.radians(a["lng"])
+    p2, l2 = math.radians(b["lat"]), math.radians(b["lng"])
+    v1 = (math.cos(p1) * math.cos(l1), math.cos(p1) * math.sin(l1), math.sin(p1))
+    v2 = (math.cos(p2) * math.cos(l2), math.cos(p2) * math.sin(l2), math.sin(p2))
+    dot = max(-1.0, min(1.0, sum(x * y for x, y in zip(v1, v2))))
+    ang = math.acos(dot)
+    if ang < 1e-9:
+        return a["lat"], a["lng"]
+    k1, k2 = math.sin((1 - frac) * ang) / math.sin(ang), math.sin(frac * ang) / math.sin(ang)
+    x, y, z = (k1 * u + k2 * w for u, w in zip(v1, v2))
+    lat = math.degrees(math.atan2(z, math.hypot(x, y)))
+    if abs(lat) > 89.999:                    # at a pole the longitude is meaningless
+        return lat, a["lng"] if frac < 0.5 else b["lng"]
+    return lat, math.degrees(math.atan2(y, x))
 
 
 def mins_text(ms):
