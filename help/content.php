@@ -136,6 +136,13 @@
     <dd><b>Time until Santa reaches my town</b> (default) counts down all night
       to his visit ("LOCAL IN 6H 48M"), then shows the time to his next stop.
       <b>Time to his next stop</b> always shows "ETA n MIN".</dd>
+    <dt>After he visits my town</dt>
+    <dd><b>Keep following his route</b> (default) tracks him stop by stop
+      until he lands. <b>Fly home to the North Pole</b>: once he has left your
+      town and <b>Wait (minutes)</b> has passed (default 30), he flies
+      straight home from wherever he is, landing at the real landing time
+      early on Christmas morning. The panel says "FLYING HOME:" and
+      "HOME IN 6H 29M". Other Santa trackers keep showing his real route.</dd>
     <dt>Show distance from my town</dt>
     <dd>How far away Santa is. Within 50 miles it says "CLOSE BY!", or
       "JUST LEFT" after his visit.</dd>

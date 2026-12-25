@@ -202,7 +202,7 @@ $fppsantatrackerBoot = array(
       </div></div>
 
       <div class="card mb-3"><div class="card-body">
-        <h3 class="h5 card-title">Wording <button type="button" class="fst-q" data-bs-toggle="tooltip" data-bs-placement="top" title="What the panel says: the countdown message, what the ETA counts down to, and whether distance and gifts are shown." aria-label="About Wording">?</button></h3>
+        <h3 class="h5 card-title">Wording <button type="button" class="fst-q" data-bs-toggle="tooltip" data-bs-placement="top" title="What the panel says: the countdown message, what the ETA counts down to, what happens after Santa visits your town, and whether distance and gifts are shown." aria-label="About Wording">?</button></h3>
         <label class="form-label mb-1" for="sPhrase">Countdown message</label>
         <div class="input-group flex-wrap">
           <span class="input-group-text">Santa</span>
@@ -214,6 +214,16 @@ $fppsantatrackerBoot = array(
             <option value="home">Time until Santa reaches my town</option>
             <option value="next">Time to his next stop</option>
           </select></div>
+        <div class="row g-2 mt-1">
+          <div class="col-sm-8"><label class="form-label mb-1" for="sAfter">After he visits my town</label>
+            <select class="form-select" data-key="AfterMyTown" id="sAfter">
+              <option value="route">Keep following his route</option>
+              <option value="home">Fly home to the North Pole</option>
+            </select></div>
+          <div class="col-sm-4" id="sAfterWaitWrap"><label class="form-label mb-1" for="sAfterWait">Wait (minutes)</label>
+            <input type="number" class="form-control" id="sAfterWait" data-key="FlyHomeWait" min="0" max="600"></div>
+          <div class="col-12 form-text mt-0" id="sAfterNote">Then he flies straight home, landing at the real landing time (early on Christmas morning), and the panel says FLYING HOME. Other Santa trackers keep showing his real route.</div>
+        </div>
         <div class="form-check mt-3">
           <input class="form-check-input" type="checkbox" id="sDist" data-key="ShowDistance">
           <label class="form-check-label" for="sDist">Show distance from my town</label>
@@ -501,6 +511,8 @@ $fppsantatrackerBoot = array(
     $('#sSingleWrap').classList.toggle('d-none', mode !== 'single');
     $('#sLineColors').classList.toggle('d-none', mode !== 'lines');
     $('#sHomeStop').classList.toggle('d-none', !$('#sHome').checked);
+    $('#sAfterWaitWrap').classList.toggle('d-none', $('#sAfter').value !== 'home');
+    $('#sAfterNote').classList.toggle('d-none', $('#sAfter').value !== 'home');
     $('#sShapeWrap').classList.toggle('d-none', $('#sView').value === 'globe');
     $('#sGlobeWrap').classList.toggle('d-none', $('#sView').value !== 'globe');
     $('#sGlobeOceanWrap').classList.toggle('d-none', $('#sView').value !== 'globe');

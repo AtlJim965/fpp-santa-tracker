@@ -195,6 +195,8 @@ The per-line colors:
 |---|---|---|---|
 | Countdown message | `CountdownPhrase` | begins his journey | Shown as "Santa ... in 72 days" |
 | ETA shows | `EtaMode` | Time until Santa reaches my town | Or **Time to his next stop**. See [What the info panel shows](#what-the-info-panel-shows). |
+| After he visits my town | `AfterMyTown` | Keep following his route | Or **Fly home to the North Pole**: once Santa has left your town and **Wait (minutes)** has passed, he leaves his route and flies straight to the North Pole from wherever he is, landing at the real landing time (about 12:50 UTC on Christmas morning). The panel says "FLYING HOME:", "NORTH POLE" and "HOME IN 6H 29M"; the gift count stops where it was. Other Santa trackers keep showing his real route. |
+| Wait (minutes) | `FlyHomeWait` | 30 | Only with **Fly home**: how long after he leaves your town he keeps following his route (0-600). |
 | Show distance from my town | `ShowDistance` | on | |
 | Show gifts delivered | `ShowGifts` | on | |
 
@@ -245,6 +247,7 @@ same moments are available to the **Santa Tracker - Preview** command.
 | Christmas Eve - noon / 6 PM / 9 PM | Those times in your time zone |
 | Approaching my town | 1 minute before Santa reaches your town |
 | Santa in my town | While Santa is in your town |
+| Flying home | With **Fly home to the North Pole**: a third of the way home. In the FPP Commands it is always there; with **Keep following his route** it shows his route an hour after your town. |
 | Christmas morning | Santa back home |
 
 **Show on matrix** saves your settings, then plays the chosen moment on the
@@ -358,6 +361,7 @@ coastline, with lakes such as the Great Lakes cut out.
 | Flying | "FLYING TO:", the next city and its region, the time until he reaches your town ("LOCAL IN 6H 48M"), the distance from your town |
 | At a stop | "NOW IN:", the city and region, "LOCAL IN ..." (time until he reaches your town), the distance, the gifts delivered so far |
 | At your town | "NOW IN:" your town, "HE'S HERE!" |
+| Flying home (only with **Fly home to the North Pole**) | "FLYING HOME:", "NORTH POLE", "HOME IN 6H 29M", the distance from your town |
 | Christmas morning | "SANTA IS HOME!", "MERRY CHRISTMAS!", the total gifts delivered |
 
 The distance shows "CLOSE BY!" when Santa is under 50 miles away, and

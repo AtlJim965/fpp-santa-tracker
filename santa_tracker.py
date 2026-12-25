@@ -129,6 +129,8 @@ DEFAULTS = {
     "EtaMode": "home",                  # home (until he reaches my town) | next (next stop)
     "ShowDistance": "1",
     "ShowGifts": "1",
+    "AfterMyTown": "route",             # route (follow his real route) | home (fly home)
+    "FlyHomeWait": "30",                # minutes after he leaves your town
     # scrolling text mode
     "TextFont": "FreeSansBold",
     "TextFontSize": "24",
@@ -537,8 +539,51 @@ def season_stops(dests, now_ms):
 
 
 # ------------------------------------------------------------- where is he?
+def my_town_stop(stops):
+    """Your town's stop, or without it the real stop nearest to you."""
+    home = next((d for d in stops if d.get("id") == "home_stop"), None)
+    if home or len(stops) <= 2:
+        return home
+    hlat, hlng = home_latlng()
+    return min(stops[1:-1], key=lambda d: miles_between(
+        hlat, hlng, d["location"]["lat"], d["location"]["lng"]))
+
+
+def fly_home_start(stops):
+    """With 'After he visits my town: Fly home', when Santa leaves his route
+    and heads for the North Pole (ms), else None."""
+    if cfg_str("AfterMyTown").lower() != "home":
+        return None
+    near = my_town_stop(stops)
+    if not near:
+        return None
+    t0 = near["departure"] + cfg_num("FlyHomeWait", 0, 600) * 60000
+    return t0 if t0 < stops[-1]["arrival"] - 60000 else None
+
+
 def santa_status(dests, now_ms):
     stops = season_stops(dests, now_ms)
+    landing = stops[-1]
+    t0 = fly_home_start(stops)
+    if t0 is not None and t0 <= now_ms < landing["arrival"]:
+        # flying home: from wherever he was at t0, straight to the North Pole,
+        # landing at the real landing time
+        st = route_status(stops, t0)
+        frac = (now_ms - t0) / (landing["arrival"] - t0)
+        lat, lng = interpolate(st["loc"], landing["location"], frac)
+        st.update(state="flying", loc={"lat": lat, "lng": lng}, dest=landing,
+                  left_ms=int(landing["arrival"] - now_ms), returning=True)
+        st.pop("home_left_ms", None)
+    else:
+        st = route_status(stops, now_ms)
+    st["now_ms"] = now_ms
+    hlat, hlng = home_latlng()
+    st["miles"] = miles_between(hlat, hlng, st["loc"]["lat"], st["loc"]["lng"])
+    return st
+
+
+def route_status(stops, now_ms):
+    """Where Santa is on his real route at now_ms."""
     takeoff, landing = stops[0], stops[-1]
     st = {"state": "unknown", "loc": takeoff["location"], "dest": None,
           "left_ms": 0, "gifts": 0, "visited": []}
@@ -564,17 +609,13 @@ def santa_status(dests, now_ms):
                           gifts=prev.get("presentsDelivered", 0),
                           visited=[s["location"] for s in stops[1:i]])
                 break
-    st["now_ms"] = now_ms
-    hlat, hlng = home_latlng()
     home = next((d for d in stops if d.get("id") == "home_stop"), None)
     if home and st["state"] in ("stop", "flying") and now_ms < home["arrival"]:
         st["home_left_ms"] = int(home["arrival"] - now_ms)
     # has he been to your town yet? (without the home stop: the real stop
     # nearest to you)
-    near = home or (min(stops[1:-1], key=lambda d: miles_between(
-        hlat, hlng, d["location"]["lat"], d["location"]["lng"])) if len(stops) > 2 else None)
+    near = my_town_stop(stops)
     st["passed_home"] = bool(near) and now_ms >= near["departure"]
-    st["miles"] = miles_between(hlat, hlng, st["loc"]["lat"], st["loc"]["lng"])
     return st
 
 
@@ -590,7 +631,9 @@ def panel_bottom(st):
     d, state = st["dest"], st["state"]
     at_home = state == "stop" and d.get("id") == "home_stop"
     out = []
-    if home_countdown(st):
+    if st.get("returning"):
+        out.append((f"HOME IN\n{hours_short(st['left_ms'])}", "eta"))
+    elif home_countdown(st):
         out.append((f"LOCAL IN\n{hours_short(st['home_left_ms'])}", "eta"))
     elif state == "flying":
         out.append((f"ETA {max(1, round(st['left_ms'] / 60000))} MIN", "eta"))
@@ -608,6 +651,12 @@ def panel_bottom(st):
 # between towns (nearly half its legs edge a little east), so facing each
 # leg's own direction made the sleigh flip back and forth.
 SANTA_FACING = -1
+
+
+def panel_heading(st):
+    if st.get("returning"):
+        return "FLYING HOME:"
+    return "NOW IN:" if st["state"] == "stop" else "FLYING TO:"
 
 
 def countdown_parts(left_ms, now_ms=None):
@@ -639,6 +688,13 @@ def santa_message(st):
         return f"Santa {cfg_str('CountdownPhrase')} in {num} {unit}!"
     if s == "home":
         return "Santa is back at the North Pole. Merry Christmas!"
+    if st.get("returning"):
+        parts = [f"Santa is flying home to the North Pole - back in {hours_text(st['left_ms'])}"]
+        if cfg_bool("ShowDistance"):
+            parts.append(f"{st['miles']:,.0f} mi from {home_name()}")
+        if cfg_bool("ShowGifts") and st["gifts"]:
+            parts.append(f"{st['gifts']:,} gifts delivered")
+        return " - ".join(parts)
     if s == "stop" and st["dest"].get("id") == "home_stop":
         parts = [f"Santa is HERE in {place(st['dest'])}!"]
         if cfg_bool("ShowGifts") and st["gifts"]:
@@ -691,6 +747,10 @@ def moments(dests, now_ms):
                     "label": f"1 minute before Santa reaches {home_name()}"})
         out.append({"key": "home_here", "ms": home["arrival"] + 30000,
                     "label": f"Santa is in {home_name()}"})
+    t0 = fly_home_start(stops)
+    if t0 is not None:
+        out.append({"key": "fly_home", "ms": t0 + (landing["arrival"] - t0) / 3,
+                    "label": "Christmas morning - Santa flying home"})
     out.append({"key": "landed", "ms": landing["arrival"] + 3600000,
                 "label": "Christmas morning - Santa is home"})
     for m in out:
@@ -708,7 +768,7 @@ COMMAND_MOMENTS = {
     "Christmas Eve - takeoff": "eve_takeoff", "Christmas Eve - noon": "eve_noon",
     "Christmas Eve - 6 PM": "eve_6pm", "Christmas Eve - 9 PM": "eve_9pm",
     "Approaching my town": "home_soon", "Santa in my town": "home_here",
-    "Christmas morning": "landed",
+    "Flying home": "fly_home", "Christmas morning": "landed",
 }
 
 
@@ -722,6 +782,13 @@ def resolve_at(at, dests):
     for m in moments(dests, time.time() * 1000):
         if m["key"] == key:
             return m["ms"]
+    if key == "fly_home":
+        # Fly home is off: the same time on his real route (an hour after
+        # he leaves your town)
+        stops = season_stops(dests, time.time() * 1000)
+        near = my_town_stop(stops)
+        if near:
+            return near["departure"] + 3600000
     try:
         dt = datetime.fromisoformat(at)
     except ValueError:
@@ -1655,7 +1722,7 @@ def draw_frame(st, W, H):
     elif state in ("stop", "flying"):
         d = st["dest"]
         y = 1
-        cv.fit_text(px0, y, "NOW IN:" if state == "stop" else "FLYING TO:", ink("heading"), pw)
+        cv.fit_text(px0, y, panel_heading(st), ink("heading"), pw)
         y += 10
         city = wrap(d.get("city", ""), cols, hard)
         region = (wrap(d.get("region", ""), cols, hard)
@@ -1695,7 +1762,7 @@ def draw_small_panel(cv, st, x, pw, H, ink):
     d = st["dest"]
     state = st["state"]
     y = 1
-    for ln in wrap("NOW IN:" if state == "stop" else "FLYING TO:", cols):
+    for ln in wrap(panel_heading(st), cols):
         line(y, ln, "heading")
         y += 7
     y += 3

@@ -147,6 +147,7 @@ function fppsantatracker_check($key, $value, $defaults, $info) {
         'WorldShape' => array('fill', 'true'),
         'ZoomedText' => array('small', 'normal'),
         'EtaMode' => array('home', 'next'),
+        'AfterMyTown' => array('route', 'home'),
         'SantaMarker' => array('sleigh', 'dot'),
         'PanelColorMode' => array('lines', 'single', 'letter', 'word', 'line'),
         'TextColorMode' => array('Single', 'Per Letter', 'Per Word', 'Per Line', 'Random Letter',

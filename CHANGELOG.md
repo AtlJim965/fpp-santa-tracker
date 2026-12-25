@@ -11,6 +11,14 @@ heading when the change is released.
 
 ### Added
 
+* **After he visits my town** (Wording): **Keep following his route**
+  (default) or **Fly home to the North Pole**. With Fly home, once Santa has
+  left your town and **Wait (minutes)** (default 30) has passed, he flies
+  straight to the North Pole, landing at the real landing time, and the panel
+  says "FLYING HOME:" and "HOME IN 6H 29M". A **Flying home** preview moment
+  and Simulate time choice show it. FPP asks for an FPPD restart after this
+  update, because the commands' choices changed.
+
 * **Live preview:** while the display is running and **Preview moment** is
   **Right now**, the preview follows the matrix, copying the picture it shows
   every 5 seconds, with a red **LIVE** label. Change a setting or pick another
