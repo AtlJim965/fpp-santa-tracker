@@ -75,7 +75,7 @@
   <h3 id="fsth-map">Map</h3>
   <dl>
     <dt>Show Santa as</dt>
-    <dd><b>Sleigh and reindeer</b> (default) facing the way he flies, or
+    <dd><b>Sleigh and reindeer</b> (default), always facing west, the way he travels over the night, or
       <b>A dot</b>. Very small maps always use the dot.</dd>
     <dt>Map view</dt>
     <dd><b>Zoom in when Santa is near</b> shows a flat world map, or

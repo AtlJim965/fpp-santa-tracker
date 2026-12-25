@@ -67,6 +67,10 @@ heading when the change is released.
 
 ### Changed
 
+* The sleigh and reindeer always face west, Santa's direction over the
+  night, and the globe turns ahead of him to the west. Before, they faced
+  each short hop's own direction, so on legs that run mostly north or south
+  (such as Anchorage to Papeete) he looked as if he were flying east.
 * When **Show Once** or **Preview** finishes while the display is running,
   its last picture stays on the matrix until the running display draws again,
   instead of the matrix going dark for a few seconds, and the start button

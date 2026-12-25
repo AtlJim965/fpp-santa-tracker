@@ -540,7 +540,6 @@ def santa_status(dests, now_ms):
         for i in range(1, len(stops)):
             prev, cur = stops[i - 1], stops[i]
             if cur["arrival"] <= now_ms <= cur["departure"]:
-                st["heading"] = _heading(prev["location"], cur["location"])
                 st.update(state="stop", loc=cur["location"], dest=cur,
                           gifts=cur.get("presentsDelivered", 0),
                           visited=[s["location"] for s in stops[1:i + 1]])
@@ -548,7 +547,6 @@ def santa_status(dests, now_ms):
             if prev["departure"] < now_ms < cur["arrival"]:
                 frac = (now_ms - prev["departure"]) / (cur["arrival"] - prev["departure"])
                 lat, lng = interpolate(prev["location"], cur["location"], frac)
-                st["heading"] = _heading(prev["location"], cur["location"])
                 st.update(state="flying", loc={"lat": lat, "lng": lng}, dest=cur,
                           left_ms=int(cur["arrival"] - now_ms),
                           gifts=prev.get("presentsDelivered", 0),
@@ -594,10 +592,10 @@ def panel_bottom(st):
     return out
 
 
-def _heading(a, b):
-    """-1 if Santa is flying west from a to b, +1 if east."""
-    dl = (b["lng"] - a["lng"] + 540) % 360 - 180
-    return 1 if dl > 0 else -1
+# Santa always faces west, his direction over the night. The route zigzags
+# between towns (nearly half its legs edge a little east), so facing each
+# leg's own direction made the sleigh flip back and forth.
+SANTA_FACING = -1
 
 
 def countdown_parts(left_ms, now_ms=None):
@@ -1049,7 +1047,7 @@ def globe_view(st, w, h):
     c = _globe_centre.get("c")
     if c is None or miles_between(c[0], c[1], lat, lng) / 69.1 > GLOBE_RECENTER:
         lo, hi = GLOBE_LAT_RANGE
-        c = (min(max(lat, lo), hi), lng + st.get("heading", -1) * GLOBE_LEAD)
+        c = (min(max(lat, lo), hi), lng + SANTA_FACING * GLOBE_LEAD)
         _globe_centre["c"] = c
     return GlobeView(w, h, c[1], c[0])
 
@@ -1589,7 +1587,7 @@ def draw_frame(st, W, H):
                 cv.set(sx + dx, sy + dy, santa)
         cv.set(sx, sy, tuple(min(255, v + 120) for v in santa))   # bright center
     else:
-        draw_sleigh(cv, sx, sy, st.get("heading", -1), mw, H)
+        draw_sleigh(cv, sx, sy, SANTA_FACING, mw, H)
 
     px0 = mw + 2
     pw = W - px0 - int(cfg_num("PanelRightMargin", 0, 40))

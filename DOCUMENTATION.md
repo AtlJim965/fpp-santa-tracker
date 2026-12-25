@@ -334,7 +334,8 @@ coastline, with lakes such as the Great Lakes cut out.
 
 * **Your town** - a small + in the **My location** color, centred on your
   coordinates
-* **Santa** - the sleigh and reindeer, facing the way he is flying, with a
+* **Santa** - the sleigh and reindeer, always facing west (his direction
+  over the night, even on short hops that zigzag a little east), with a
   thin dark outline so it stands out over land. It is kept fully on the map
   near the edges.
 * **Trail** - one dot for each stop Santa has already visited
