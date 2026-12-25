@@ -11,6 +11,19 @@ heading when the change is released.
 
 ### Added
 
+* **After he visits my town** (Wording): **Keep following his route**
+  (default) or **Fly home to the North Pole**. With Fly home, once Santa has
+  left your town and **Wait (minutes)** (default 30) has passed, he flies
+  straight to the North Pole, landing at the real landing time, and the panel
+  says "FLYING HOME:" and "HOME IN 6H 29M". A **Flying home** preview moment
+  and Simulate time choice show it. FPP asks for an FPPD restart after this
+  update, because the commands' choices changed.
+
+* **Live preview:** while the display is running and **Preview moment** is
+  **Right now**, the preview follows the matrix, copying the picture it shows
+  every 5 seconds, with a red **LIVE** label. Change a setting or pick another
+  moment to preview that instead. It adds almost no work for the Pi.
+
 * **Follow FPP's location & time zone** (Location, on by default) replaces
   the **Use FPP's location & time zone** button. While it's ticked, a
   location or time zone changed in FPP's settings is picked up and saved
@@ -67,6 +80,10 @@ heading when the change is released.
 
 ### Changed
 
+* The sleigh and reindeer always face west, Santa's direction over the
+  night, and the globe turns ahead of him to the west. Before, they faced
+  each short hop's own direction, so on legs that run mostly north or south
+  (such as Anchorage to Papeete) he looked as if he were flying east.
 * When **Show Once** or **Preview** finishes while the display is running,
   its last picture stays on the matrix until the running display draws again,
   instead of the matrix going dark for a few seconds, and the start button
@@ -134,6 +151,14 @@ heading when the change is released.
   out (gifts first) instead of running off the bottom.
 * A word that only just fits a line no longer has its comma split onto the
   next line ("WISCONSIN" / "USA" instead of "WISCONSIN" / ", USA").
+
+### Fixed
+
+* Between stops Santa now flies the shortest way over the globe. On the
+  last leg, from the Chatham Islands to the North Pole, he was drawn passing
+  Florida (and the map zoomed in near your town); now he flies north over
+  the Pacific. The flight from the North Pole to his first stop had the same
+  problem.
 
 ## 2026-10-13
 

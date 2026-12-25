@@ -19,7 +19,7 @@
                 "contents": ["Real time", "30 days before", "14 days before", "7 days before",
                              "3 days before", "1 day before", "Christmas Eve - takeoff",
                              "Christmas Eve - noon", "Christmas Eve - 6 PM", "Christmas Eve - 9 PM",
-                             "Approaching my town", "Santa in my town", "Christmas morning"],
+                             "Approaching my town", "Santa in my town", "Flying home", "Christmas morning"],
                 "default": "Real time",
                 "optional": true
             }
@@ -67,7 +67,7 @@
                 "contents": ["Right now", "30 days before", "14 days before", "7 days before",
                              "3 days before", "1 day before", "Christmas Eve - takeoff",
                              "Christmas Eve - noon", "Christmas Eve - 6 PM", "Christmas Eve - 9 PM",
-                             "Approaching my town", "Santa in my town", "Christmas morning"],
+                             "Approaching my town", "Santa in my town", "Flying home", "Christmas morning"],
                 "default": "Santa in my town",
                 "optional": false
             },

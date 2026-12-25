@@ -40,8 +40,8 @@ $fppsantatrackerBoot = array(
       <div class="fst-aside">
         <div class="card">
           <div class="card-body">
-            <h3 class="h5 card-title">Preview <button type="button" class="fst-q" data-bs-toggle="tooltip" data-bs-placement="top" title="A picture of your panel that updates as you change settings. Pick a moment to see another day or time, then try it on the real matrix." aria-label="About Preview">?</button></h3>
-            <p class="small text-body-secondary mb-2">Updates as you change settings. Nothing is sent to the matrix until you press <b>Show on matrix</b> or <b>Run live from this moment</b>.</p>
+            <h3 class="h5 card-title">Preview <button type="button" class="fst-q" data-bs-toggle="tooltip" data-bs-placement="top" title="A picture of your panel that updates as you change settings. While the display is running, Right now follows the matrix live. Pick a moment to see another day or time, then try it on the real matrix." aria-label="About Preview">?</button> <span id="sLive" class="badge bg-danger align-middle d-none" title="Showing what the matrix shows now. Change a setting or pick another moment to preview instead.">LIVE</span></h3>
+            <p class="small text-body-secondary mb-2">Updates as you change settings. Nothing is sent to the matrix until you press <b>Show on matrix</b> or <b>Run live from this moment</b>. While the display is running, <b>Right now</b> follows the matrix live until you change something.</p>
             <div class="fst-preview bg-black rounded p-2"><canvas id="sCanvas" width="960" height="320"></canvas></div>
             <div class="row g-2 align-items-end mt-1">
               <div class="col-12 col-md">
@@ -202,7 +202,7 @@ $fppsantatrackerBoot = array(
       </div></div>
 
       <div class="card mb-3"><div class="card-body">
-        <h3 class="h5 card-title">Wording <button type="button" class="fst-q" data-bs-toggle="tooltip" data-bs-placement="top" title="What the panel says: the countdown message, what the ETA counts down to, and whether distance and gifts are shown." aria-label="About Wording">?</button></h3>
+        <h3 class="h5 card-title">Wording <button type="button" class="fst-q" data-bs-toggle="tooltip" data-bs-placement="top" title="What the panel says: the countdown message, what the ETA counts down to, what happens after Santa visits your town, and whether distance and gifts are shown." aria-label="About Wording">?</button></h3>
         <label class="form-label mb-1" for="sPhrase">Countdown message</label>
         <div class="input-group flex-wrap">
           <span class="input-group-text">Santa</span>
@@ -214,6 +214,16 @@ $fppsantatrackerBoot = array(
             <option value="home">Time until Santa reaches my town</option>
             <option value="next">Time to his next stop</option>
           </select></div>
+        <div class="row g-2 mt-1">
+          <div class="col-sm-8"><label class="form-label mb-1" for="sAfter">After he visits my town</label>
+            <select class="form-select" data-key="AfterMyTown" id="sAfter">
+              <option value="route">Keep following his route</option>
+              <option value="home">Fly home to the North Pole</option>
+            </select></div>
+          <div class="col-sm-4" id="sAfterWaitWrap"><label class="form-label mb-1" for="sAfterWait">Wait (minutes)</label>
+            <input type="number" class="form-control" id="sAfterWait" data-key="FlyHomeWait" min="0" max="600"></div>
+          <div class="col-12 form-text mt-0" id="sAfterNote">Then he flies straight home, landing at the real landing time (early on Christmas morning), and the panel says FLYING HOME. Other Santa trackers keep showing his real route.</div>
+        </div>
         <div class="form-check mt-3">
           <input class="form-check-input" type="checkbox" id="sDist" data-key="ShowDistance">
           <label class="form-check-label" for="sDist">Show distance from my town</label>
@@ -501,6 +511,8 @@ $fppsantatrackerBoot = array(
     $('#sSingleWrap').classList.toggle('d-none', mode !== 'single');
     $('#sLineColors').classList.toggle('d-none', mode !== 'lines');
     $('#sHomeStop').classList.toggle('d-none', !$('#sHome').checked);
+    $('#sAfterWaitWrap').classList.toggle('d-none', $('#sAfter').value !== 'home');
+    $('#sAfterNote').classList.toggle('d-none', $('#sAfter').value !== 'home');
     $('#sShapeWrap').classList.toggle('d-none', $('#sView').value === 'globe');
     $('#sGlobeWrap').classList.toggle('d-none', $('#sView').value !== 'globe');
     $('#sGlobeOceanWrap').classList.toggle('d-none', $('#sView').value !== 'globe');
@@ -528,17 +540,58 @@ $fppsantatrackerBoot = array(
         checkLocation(j.nearest);
         var dm = /in (\d+) days?!$/.exec(j.text || '');
         if (dm && $('#sMoment').value === 'now') $('#sDaysWord').textContent = dm[1];
-        drawPng(j);
-        var mode = $('#sMode').value;
-        $('#sMsg').innerHTML = '<b>' + escapeHtml(j.when) + '</b> &mdash; ' +
-          (mode === 'map' ? 'Scrolling-text version: ' : 'Scrolling text: ') +
-          '<i>' + escapeHtml(j.text) + '</i><br>' +
-          (j.model ? 'On <b>' + escapeHtml(j.model) + '</b> (' + j.width + '×' + j.height + ').'
-                   : '<span class="text-danger fw-semibold">No overlay model to draw on: choose one under Display.</span>');
+        if (!liveWanted()) {                // the live picture wins while it's on
+          drawPng(j);
+          liveImage = null;
+          showMessage(j, false);
+        } else {
+          pollLive();
+        }
       }
       if (previewAgain) { previewAgain = false; runPreview(); }
     });
   }
+  function showMessage(j, live) {
+    var mode = $('#sMode').value;
+    $('#sMsg').innerHTML = '<b>' + escapeHtml(j.when) + '</b> &mdash; ' +
+      (live ? 'On the matrix now. ' : '') +
+      (mode === 'map' ? 'Scrolling-text version: ' : 'Scrolling text: ') +
+      '<i>' + escapeHtml(j.text) + '</i><br>' +
+      (j.model ? 'On <b>' + escapeHtml(j.model) + '</b> (' + j.width + '×' + j.height + ').'
+               : '<span class="text-danger fw-semibold">No overlay model to draw on: choose one under Display.</span>');
+  }
+
+  // ---------- live preview ----------
+  // While the display runs, "Right now" is picked and nothing is unsaved, the
+  // preview shows the picture the matrix itself last got (no extra drawing on
+  // the Pi). It pauses while the tab is hidden.
+  var liveOn = false, liveImage = null, liveBusy = false;
+  function liveWanted() {
+    return !!(lastStatus && lastStatus.running) && $('#sMoment').value === 'now' &&
+      !isDirty() && document.visibilityState === 'visible';
+  }
+  function setLive(on) {
+    if (on === liveOn) return;
+    liveOn = on;
+    $('#sLive').classList.toggle('d-none', !on);
+    if (!on && liveImage) schedulePreview();    // back to the normal preview
+  }
+  function pollLive() {
+    if (!liveWanted()) { setLive(false); return; }
+    if (liveBusy) return;
+    liveBusy = true;
+    api('GET', 'santa-live').then(function (j) {
+      liveBusy = false;
+      if (!liveWanted() || !j || !j.ok || !j.live) { setLive(false); return; }
+      if (j.png && j.image !== liveImage) {
+        drawPng(j);
+        liveImage = j.image;
+      }
+      showMessage(j, true);
+      setLive(true);
+    });
+  }
+
   function fillMoments(list) {
     var sel = $('#sMoment'), cur = sel.value || 'now';
     sel.innerHTML = '';
@@ -807,5 +860,7 @@ $fppsantatrackerBoot = array(
   runPreview();
   pollStatus();
   setInterval(pollStatus, 10000);
+  setInterval(pollLive, 5000);
+  document.addEventListener('visibilitychange', pollLive);
 })();
 </script>

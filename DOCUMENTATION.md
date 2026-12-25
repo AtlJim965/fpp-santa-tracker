@@ -83,6 +83,16 @@ preview of your panel is on the right. Nothing is saved until you click
 **Save settings**, and nothing goes to the matrix until you press **Start
 Display** or **Show on matrix**.
 
+**Live preview:** while the display is running, **Preview moment** is **Right
+now** and nothing is unsaved, the preview shows the picture the matrix itself
+last got, with a red **LIVE** label beside "Preview". It checks every 5
+seconds and copies the matrix's picture rather than drawing a new one, so it
+adds almost no work for the Pi. Change a setting or pick another moment and
+it goes back to the normal preview; undo the change or pick **Right now**
+again and it follows the matrix again. With scrolling text only the message
+line follows, because FPP draws the scrolling text itself. It pauses while
+the browser tab is in the background.
+
 The buttons at the top:
 
 * **Start Display** - starts the running display. It shows "Starting..."
@@ -185,6 +195,8 @@ The per-line colors:
 |---|---|---|---|
 | Countdown message | `CountdownPhrase` | begins his journey | Shown as "Santa ... in 72 days" |
 | ETA shows | `EtaMode` | Time until Santa reaches my town | Or **Time to his next stop**. See [What the info panel shows](#what-the-info-panel-shows). |
+| After he visits my town | `AfterMyTown` | Keep following his route | Or **Fly home to the North Pole**: once Santa has left your town and **Wait (minutes)** has passed, he leaves his route and flies straight to the North Pole from wherever he is, landing at the real landing time (about 12:50 UTC on Christmas morning). The panel says "FLYING HOME:", "NORTH POLE" and "HOME IN 6H 29M"; the gift count stops where it was. Other Santa trackers keep showing his real route. |
+| Wait (minutes) | `FlyHomeWait` | 30 | Only with **Fly home**: how long after he leaves your town he keeps following his route (0-600). |
 | Show distance from my town | `ShowDistance` | on | |
 | Show gifts delivered | `ShowGifts` | on | |
 
@@ -235,6 +247,7 @@ same moments are available to the **Santa Tracker - Preview** command.
 | Christmas Eve - noon / 6 PM / 9 PM | Those times in your time zone |
 | Approaching my town | 1 minute before Santa reaches your town |
 | Santa in my town | While Santa is in your town |
+| Flying home | With **Fly home to the North Pole**: a third of the way home. In the FPP Commands it is always there; with **Keep following his route** it shows his route an hour after your town. |
 | Christmas morning | Santa back home |
 
 **Show on matrix** saves your settings, then plays the chosen moment on the
@@ -334,7 +347,8 @@ coastline, with lakes such as the Great Lakes cut out.
 
 * **Your town** - a small + in the **My location** color, centred on your
   coordinates
-* **Santa** - the sleigh and reindeer, facing the way he is flying, with a
+* **Santa** - the sleigh and reindeer, always facing west (his direction
+  over the night, even on short hops that zigzag a little east), with a
   thin dark outline so it stands out over land. It is kept fully on the map
   near the edges.
 * **Trail** - one dot for each stop Santa has already visited
@@ -347,6 +361,7 @@ coastline, with lakes such as the Great Lakes cut out.
 | Flying | "FLYING TO:", the next city and its region, the time until he reaches your town ("LOCAL IN 6H 48M"), the distance from your town |
 | At a stop | "NOW IN:", the city and region, "LOCAL IN ..." (time until he reaches your town), the distance, the gifts delivered so far |
 | At your town | "NOW IN:" your town, "HE'S HERE!" |
+| Flying home (only with **Fly home to the North Pole**) | "FLYING HOME:", "NORTH POLE", "HOME IN 6H 29M", the distance from your town |
 | Christmas morning | "SANTA IS HOME!", "MERRY CHRISTMAS!", the total gifts delivered |
 
 The distance shows "CLOSE BY!" when Santa is under 50 miles away, and
@@ -387,7 +402,7 @@ downloads:
 | Path | What it is |
 |---|---|
 | `config/plugin.fpp-santa-tracker` | Your settings. With **Follow FPP's location & time zone** on, the plugin updates the location and time zone here when they change in FPP. Kept on uninstall. |
-| `plugindata/fpp-santa-tracker/` | The saved map data, small status notes while the display runs, the overlay model's state from before the plugin first drew on it, and `map_retry_after.json` (when to retry a failed map download) |
+| `plugindata/fpp-santa-tracker/` | The saved map data, small status notes while the display runs, the overlay model's state from before the plugin first drew on it, `map_retry_after.json` (when to retry a failed map download) and `live_frame.json` (which picture the running display last sent, for the live preview; removed when it stops) |
 | `images/santa_map_*.png` | The current map picture, which FPP's overlay Image effect reads. Old frames are deleted automatically. |
 | `logs/plugin-fpp-santa-tracker.log` | The plugin's log (Status/Control > Logs) |
 

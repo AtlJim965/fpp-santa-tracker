@@ -57,6 +57,7 @@ PYTHON = sys.executable or "/usr/bin/python3"
 
 # Santa's route ships with the plugin (built by tools/make_route.py from
 # Natural Earth's public-domain list of cities); nothing is downloaded for it.
+LIVE_FILE = os.path.join(DATA_DIR, "live_frame.json")   # what the matrix shows, for the page
 ROUTE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "route.json")
 # Public-domain Natural Earth map data (1:50m), tried in this order.
 NE_SOURCES = [
@@ -128,6 +129,8 @@ DEFAULTS = {
     "EtaMode": "home",                  # home (until he reaches my town) | next (next stop)
     "ShowDistance": "1",
     "ShowGifts": "1",
+    "AfterMyTown": "route",             # route (follow his real route) | home (fly home)
+    "FlyHomeWait": "30",                # minutes after he leaves your town
     # scrolling text mode
     "TextFont": "FreeSansBold",
     "TextFontSize": "24",
@@ -441,13 +444,24 @@ def place(d):
 
 
 def interpolate(a, b, frac):
-    lat = a["lat"] + (b["lat"] - a["lat"]) * frac
-    dl = b["lng"] - a["lng"]
-    if dl > 180:
-        dl -= 360
-    elif dl < -180:
-        dl += 360
-    return lat, (a["lng"] + dl * frac + 540) % 360 - 180
+    """The point frac of the way from a to b along the shortest path over the
+    globe (a great circle). Straight lines in latitude/longitude went badly
+    wrong to and from the North Pole: on the last leg, Chatham Islands to the
+    Pole, Santa was drawn passing Florida."""
+    p1, l1 = math.radians(a["lat"]), math.radians(a["lng"])
+    p2, l2 = math.radians(b["lat"]), math.radians(b["lng"])
+    v1 = (math.cos(p1) * math.cos(l1), math.cos(p1) * math.sin(l1), math.sin(p1))
+    v2 = (math.cos(p2) * math.cos(l2), math.cos(p2) * math.sin(l2), math.sin(p2))
+    dot = max(-1.0, min(1.0, sum(x * y for x, y in zip(v1, v2))))
+    ang = math.acos(dot)
+    if ang < 1e-9:
+        return a["lat"], a["lng"]
+    k1, k2 = math.sin((1 - frac) * ang) / math.sin(ang), math.sin(frac * ang) / math.sin(ang)
+    x, y, z = (k1 * u + k2 * w for u, w in zip(v1, v2))
+    lat = math.degrees(math.atan2(z, math.hypot(x, y)))
+    if abs(lat) > 89.999:                    # at a pole the longitude is meaningless
+        return lat, a["lng"] if frac < 0.5 else b["lng"]
+    return lat, math.degrees(math.atan2(y, x))
 
 
 def mins_text(ms):
@@ -525,8 +539,51 @@ def season_stops(dests, now_ms):
 
 
 # ------------------------------------------------------------- where is he?
+def my_town_stop(stops):
+    """Your town's stop, or without it the real stop nearest to you."""
+    home = next((d for d in stops if d.get("id") == "home_stop"), None)
+    if home or len(stops) <= 2:
+        return home
+    hlat, hlng = home_latlng()
+    return min(stops[1:-1], key=lambda d: miles_between(
+        hlat, hlng, d["location"]["lat"], d["location"]["lng"]))
+
+
+def fly_home_start(stops):
+    """With 'After he visits my town: Fly home', when Santa leaves his route
+    and heads for the North Pole (ms), else None."""
+    if cfg_str("AfterMyTown").lower() != "home":
+        return None
+    near = my_town_stop(stops)
+    if not near:
+        return None
+    t0 = near["departure"] + cfg_num("FlyHomeWait", 0, 600) * 60000
+    return t0 if t0 < stops[-1]["arrival"] - 60000 else None
+
+
 def santa_status(dests, now_ms):
     stops = season_stops(dests, now_ms)
+    landing = stops[-1]
+    t0 = fly_home_start(stops)
+    if t0 is not None and t0 <= now_ms < landing["arrival"]:
+        # flying home: from wherever he was at t0, straight to the North Pole,
+        # landing at the real landing time
+        st = route_status(stops, t0)
+        frac = (now_ms - t0) / (landing["arrival"] - t0)
+        lat, lng = interpolate(st["loc"], landing["location"], frac)
+        st.update(state="flying", loc={"lat": lat, "lng": lng}, dest=landing,
+                  left_ms=int(landing["arrival"] - now_ms), returning=True)
+        st.pop("home_left_ms", None)
+    else:
+        st = route_status(stops, now_ms)
+    st["now_ms"] = now_ms
+    hlat, hlng = home_latlng()
+    st["miles"] = miles_between(hlat, hlng, st["loc"]["lat"], st["loc"]["lng"])
+    return st
+
+
+def route_status(stops, now_ms):
+    """Where Santa is on his real route at now_ms."""
     takeoff, landing = stops[0], stops[-1]
     st = {"state": "unknown", "loc": takeoff["location"], "dest": None,
           "left_ms": 0, "gifts": 0, "visited": []}
@@ -540,7 +597,6 @@ def santa_status(dests, now_ms):
         for i in range(1, len(stops)):
             prev, cur = stops[i - 1], stops[i]
             if cur["arrival"] <= now_ms <= cur["departure"]:
-                st["heading"] = _heading(prev["location"], cur["location"])
                 st.update(state="stop", loc=cur["location"], dest=cur,
                           gifts=cur.get("presentsDelivered", 0),
                           visited=[s["location"] for s in stops[1:i + 1]])
@@ -548,23 +604,18 @@ def santa_status(dests, now_ms):
             if prev["departure"] < now_ms < cur["arrival"]:
                 frac = (now_ms - prev["departure"]) / (cur["arrival"] - prev["departure"])
                 lat, lng = interpolate(prev["location"], cur["location"], frac)
-                st["heading"] = _heading(prev["location"], cur["location"])
                 st.update(state="flying", loc={"lat": lat, "lng": lng}, dest=cur,
                           left_ms=int(cur["arrival"] - now_ms),
                           gifts=prev.get("presentsDelivered", 0),
                           visited=[s["location"] for s in stops[1:i]])
                 break
-    st["now_ms"] = now_ms
-    hlat, hlng = home_latlng()
     home = next((d for d in stops if d.get("id") == "home_stop"), None)
     if home and st["state"] in ("stop", "flying") and now_ms < home["arrival"]:
         st["home_left_ms"] = int(home["arrival"] - now_ms)
     # has he been to your town yet? (without the home stop: the real stop
     # nearest to you)
-    near = home or (min(stops[1:-1], key=lambda d: miles_between(
-        hlat, hlng, d["location"]["lat"], d["location"]["lng"])) if len(stops) > 2 else None)
+    near = my_town_stop(stops)
     st["passed_home"] = bool(near) and now_ms >= near["departure"]
-    st["miles"] = miles_between(hlat, hlng, st["loc"]["lat"], st["loc"]["lng"])
     return st
 
 
@@ -580,7 +631,9 @@ def panel_bottom(st):
     d, state = st["dest"], st["state"]
     at_home = state == "stop" and d.get("id") == "home_stop"
     out = []
-    if home_countdown(st):
+    if st.get("returning"):
+        out.append((f"HOME IN\n{hours_short(st['left_ms'])}", "eta"))
+    elif home_countdown(st):
         out.append((f"LOCAL IN\n{hours_short(st['home_left_ms'])}", "eta"))
     elif state == "flying":
         out.append((f"ETA {max(1, round(st['left_ms'] / 60000))} MIN", "eta"))
@@ -594,10 +647,16 @@ def panel_bottom(st):
     return out
 
 
-def _heading(a, b):
-    """-1 if Santa is flying west from a to b, +1 if east."""
-    dl = (b["lng"] - a["lng"] + 540) % 360 - 180
-    return 1 if dl > 0 else -1
+# Santa always faces west, his direction over the night. The route zigzags
+# between towns (nearly half its legs edge a little east), so facing each
+# leg's own direction made the sleigh flip back and forth.
+SANTA_FACING = -1
+
+
+def panel_heading(st):
+    if st.get("returning"):
+        return "FLYING HOME:"
+    return "NOW IN:" if st["state"] == "stop" else "FLYING TO:"
 
 
 def countdown_parts(left_ms, now_ms=None):
@@ -629,6 +688,13 @@ def santa_message(st):
         return f"Santa {cfg_str('CountdownPhrase')} in {num} {unit}!"
     if s == "home":
         return "Santa is back at the North Pole. Merry Christmas!"
+    if st.get("returning"):
+        parts = [f"Santa is flying home to the North Pole - back in {hours_text(st['left_ms'])}"]
+        if cfg_bool("ShowDistance"):
+            parts.append(f"{st['miles']:,.0f} mi from {home_name()}")
+        if cfg_bool("ShowGifts") and st["gifts"]:
+            parts.append(f"{st['gifts']:,} gifts delivered")
+        return " - ".join(parts)
     if s == "stop" and st["dest"].get("id") == "home_stop":
         parts = [f"Santa is HERE in {place(st['dest'])}!"]
         if cfg_bool("ShowGifts") and st["gifts"]:
@@ -681,6 +747,10 @@ def moments(dests, now_ms):
                     "label": f"1 minute before Santa reaches {home_name()}"})
         out.append({"key": "home_here", "ms": home["arrival"] + 30000,
                     "label": f"Santa is in {home_name()}"})
+    t0 = fly_home_start(stops)
+    if t0 is not None:
+        out.append({"key": "fly_home", "ms": t0 + (landing["arrival"] - t0) / 3,
+                    "label": "Christmas morning - Santa flying home"})
     out.append({"key": "landed", "ms": landing["arrival"] + 3600000,
                 "label": "Christmas morning - Santa is home"})
     for m in out:
@@ -698,7 +768,7 @@ COMMAND_MOMENTS = {
     "Christmas Eve - takeoff": "eve_takeoff", "Christmas Eve - noon": "eve_noon",
     "Christmas Eve - 6 PM": "eve_6pm", "Christmas Eve - 9 PM": "eve_9pm",
     "Approaching my town": "home_soon", "Santa in my town": "home_here",
-    "Christmas morning": "landed",
+    "Flying home": "fly_home", "Christmas morning": "landed",
 }
 
 
@@ -712,6 +782,13 @@ def resolve_at(at, dests):
     for m in moments(dests, time.time() * 1000):
         if m["key"] == key:
             return m["ms"]
+    if key == "fly_home":
+        # Fly home is off: the same time on his real route (an hour after
+        # he leaves your town)
+        stops = season_stops(dests, time.time() * 1000)
+        near = my_town_stop(stops)
+        if near:
+            return near["departure"] + 3600000
     try:
         dt = datetime.fromisoformat(at)
     except ValueError:
@@ -1049,7 +1126,7 @@ def globe_view(st, w, h):
     c = _globe_centre.get("c")
     if c is None or miles_between(c[0], c[1], lat, lng) / 69.1 > GLOBE_RECENTER:
         lo, hi = GLOBE_LAT_RANGE
-        c = (min(max(lat, lo), hi), lng + st.get("heading", -1) * GLOBE_LEAD)
+        c = (min(max(lat, lo), hi), lng + SANTA_FACING * GLOBE_LEAD)
         _globe_centre["c"] = c
     return GlobeView(w, h, c[1], c[0])
 
@@ -1589,7 +1666,7 @@ def draw_frame(st, W, H):
                 cv.set(sx + dx, sy + dy, santa)
         cv.set(sx, sy, tuple(min(255, v + 120) for v in santa))   # bright center
     else:
-        draw_sleigh(cv, sx, sy, st.get("heading", -1), mw, H)
+        draw_sleigh(cv, sx, sy, SANTA_FACING, mw, H)
 
     px0 = mw + 2
     pw = W - px0 - int(cfg_num("PanelRightMargin", 0, 40))
@@ -1645,7 +1722,7 @@ def draw_frame(st, W, H):
     elif state in ("stop", "flying"):
         d = st["dest"]
         y = 1
-        cv.fit_text(px0, y, "NOW IN:" if state == "stop" else "FLYING TO:", ink("heading"), pw)
+        cv.fit_text(px0, y, panel_heading(st), ink("heading"), pw)
         y += 10
         city = wrap(d.get("city", ""), cols, hard)
         region = (wrap(d.get("region", ""), cols, hard)
@@ -1685,7 +1762,7 @@ def draw_small_panel(cv, st, x, pw, H, ink):
     d = st["dest"]
     state = st["state"]
     y = 1
-    for ln in wrap("NOW IN:" if state == "stop" else "FLYING TO:", cols):
+    for ln in wrap(panel_heading(st), cols):
         line(y, ln, "heading")
         y += 7
     y += 3
@@ -1807,11 +1884,41 @@ def clear_matrix():
 
 
 _frame_gen = 0
+_shown_image = None         # file name of the picture last sent to the matrix
 
 
-def show_image(cv, duration):
+def write_live(st, image):
+    """Note what the matrix is showing (the picture's file name, or None for
+    scrolling text), so an open settings page can follow it live."""
+    try:
+        ensure_data_dir()
+        when = datetime.fromtimestamp(st["now_ms"] / 1000, tz=tz())
+        name, W, H = model_info()
+        tmp = LIVE_FILE + f".{os.getpid()}.tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump({"pid": os.getpid(), "image": image, "text": santa_message(st),
+                       "when": when.strftime("%a %b %d %Y, %I:%M %p").replace(" 0", " "),
+                       "model": name, "width": W, "height": H}, f)
+        os.chmod(tmp, 0o644)
+        own(tmp)
+        os.replace(tmp, LIVE_FILE)
+    except Exception:
+        pass
+
+
+def remove_live():
+    """Forget the live note if this copy wrote it."""
+    try:
+        with open(LIVE_FILE, encoding="utf-8") as f:
+            if json.load(f).get("pid") == os.getpid():
+                os.remove(LIVE_FILE)
+    except Exception:
+        pass
+
+
+def show_image(cv, duration, st=None):
     """Put a frame on the model. duration 0 = leave it up until replaced."""
-    global _frame_gen
+    global _frame_gen, _shown_image
     _frame_gen += 1
     name = f"santa_map_{os.getpid()}_{_frame_gen}.png"
     path = os.path.join(IMAGES_DIR, name)
@@ -1822,6 +1929,9 @@ def show_image(cv, duration):
     fpp_command("Overlay Model Effect", [
         model_info()[0], "Enabled", "Image", "None", "Center", "0",
         str(int(duration)), name])
+    _shown_image = name
+    if st is not None:
+        write_live(st, name)
     try:
         for fn in os.listdir(IMAGES_DIR):
             if fn.startswith("santa_map_") and fn.endswith(".png") and fn != name:
@@ -2323,7 +2433,7 @@ def main():
                             if png != shown:
                                 # handing back to the running display: keep the
                                 # last picture up until it draws its own, not dark
-                                show_image(cv, 0 if resume else max(0.0, end - time.time()) + 3)
+                                show_image(cv, 0 if resume else max(0.0, end - time.time()) + 3, st)
                                 shown = png
                             left = end - time.time()
                             if left <= 0.5:
@@ -2338,8 +2448,10 @@ def main():
                         # only reload the picture when it changes (reloading
                         # makes FPP blank the panel for a moment)
                         if png != last_png or time.time() - last_sent > 600:
-                            show_image(cv, 0)
+                            show_image(cv, 0, st)
                             last_png, last_sent = png, time.time()
+                        else:
+                            write_live(st, _shown_image)    # keep the time current
                         time.sleep(refresh)
                 except Exception as e:
                     log(f"Map error: {e}")
@@ -2353,6 +2465,7 @@ def main():
             wait = scroll_seconds(text)
             try:
                 show_text(text, wait)
+                write_live(st, None)
             except Exception as e:
                 log(f"FPP error: {e}")
                 wait = 30
@@ -2360,6 +2473,7 @@ def main():
             if a.once:
                 break
     finally:
+        remove_live()
         if note:
             _note_done.set()
             try:
