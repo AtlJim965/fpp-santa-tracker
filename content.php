@@ -40,8 +40,8 @@ $fppsantatrackerBoot = array(
       <div class="fst-aside">
         <div class="card">
           <div class="card-body">
-            <h3 class="h5 card-title">Preview <button type="button" class="fst-q" data-bs-toggle="tooltip" data-bs-placement="top" title="A picture of your panel that updates as you change settings. Pick a moment to see another day or time, then try it on the real matrix." aria-label="About Preview">?</button></h3>
-            <p class="small text-body-secondary mb-2">Updates as you change settings. Nothing is sent to the matrix until you press <b>Show on matrix</b> or <b>Run live from this moment</b>.</p>
+            <h3 class="h5 card-title">Preview <button type="button" class="fst-q" data-bs-toggle="tooltip" data-bs-placement="top" title="A picture of your panel that updates as you change settings. While the display is running, Right now follows the matrix live. Pick a moment to see another day or time, then try it on the real matrix." aria-label="About Preview">?</button> <span id="sLive" class="badge bg-danger align-middle d-none" title="Showing what the matrix shows now. Change a setting or pick another moment to preview instead.">LIVE</span></h3>
+            <p class="small text-body-secondary mb-2">Updates as you change settings. Nothing is sent to the matrix until you press <b>Show on matrix</b> or <b>Run live from this moment</b>. While the display is running, <b>Right now</b> follows the matrix live until you change something.</p>
             <div class="fst-preview bg-black rounded p-2"><canvas id="sCanvas" width="960" height="320"></canvas></div>
             <div class="row g-2 align-items-end mt-1">
               <div class="col-12 col-md">
@@ -528,17 +528,58 @@ $fppsantatrackerBoot = array(
         checkLocation(j.nearest);
         var dm = /in (\d+) days?!$/.exec(j.text || '');
         if (dm && $('#sMoment').value === 'now') $('#sDaysWord').textContent = dm[1];
-        drawPng(j);
-        var mode = $('#sMode').value;
-        $('#sMsg').innerHTML = '<b>' + escapeHtml(j.when) + '</b> &mdash; ' +
-          (mode === 'map' ? 'Scrolling-text version: ' : 'Scrolling text: ') +
-          '<i>' + escapeHtml(j.text) + '</i><br>' +
-          (j.model ? 'On <b>' + escapeHtml(j.model) + '</b> (' + j.width + '×' + j.height + ').'
-                   : '<span class="text-danger fw-semibold">No overlay model to draw on: choose one under Display.</span>');
+        if (!liveWanted()) {                // the live picture wins while it's on
+          drawPng(j);
+          liveImage = null;
+          showMessage(j, false);
+        } else {
+          pollLive();
+        }
       }
       if (previewAgain) { previewAgain = false; runPreview(); }
     });
   }
+  function showMessage(j, live) {
+    var mode = $('#sMode').value;
+    $('#sMsg').innerHTML = '<b>' + escapeHtml(j.when) + '</b> &mdash; ' +
+      (live ? 'On the matrix now. ' : '') +
+      (mode === 'map' ? 'Scrolling-text version: ' : 'Scrolling text: ') +
+      '<i>' + escapeHtml(j.text) + '</i><br>' +
+      (j.model ? 'On <b>' + escapeHtml(j.model) + '</b> (' + j.width + '×' + j.height + ').'
+               : '<span class="text-danger fw-semibold">No overlay model to draw on: choose one under Display.</span>');
+  }
+
+  // ---------- live preview ----------
+  // While the display runs, "Right now" is picked and nothing is unsaved, the
+  // preview shows the picture the matrix itself last got (no extra drawing on
+  // the Pi). It pauses while the tab is hidden.
+  var liveOn = false, liveImage = null, liveBusy = false;
+  function liveWanted() {
+    return !!(lastStatus && lastStatus.running) && $('#sMoment').value === 'now' &&
+      !isDirty() && document.visibilityState === 'visible';
+  }
+  function setLive(on) {
+    if (on === liveOn) return;
+    liveOn = on;
+    $('#sLive').classList.toggle('d-none', !on);
+    if (!on && liveImage) schedulePreview();    // back to the normal preview
+  }
+  function pollLive() {
+    if (!liveWanted()) { setLive(false); return; }
+    if (liveBusy) return;
+    liveBusy = true;
+    api('GET', 'santa-live').then(function (j) {
+      liveBusy = false;
+      if (!liveWanted() || !j || !j.ok || !j.live) { setLive(false); return; }
+      if (j.png && j.image !== liveImage) {
+        drawPng(j);
+        liveImage = j.image;
+      }
+      showMessage(j, true);
+      setLive(true);
+    });
+  }
+
   function fillMoments(list) {
     var sel = $('#sMoment'), cur = sel.value || 'now';
     sel.innerHTML = '';
@@ -807,5 +848,7 @@ $fppsantatrackerBoot = array(
   runPreview();
   pollStatus();
   setInterval(pollStatus, 10000);
+  setInterval(pollLive, 5000);
+  document.addEventListener('visibilitychange', pollLive);
 })();
 </script>

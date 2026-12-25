@@ -202,6 +202,11 @@
   <p>The picture of your panel. It updates as you change settings, before you
     save. Nothing is sent to the matrix until you press <b>Show on matrix</b>
     or <b>Run live from this moment</b>.</p>
+  <p><b>LIVE:</b> while the display is running, <b>Preview moment</b> is
+    <b>Right now</b> and nothing is unsaved, the preview copies what the
+    matrix shows, every 5 seconds, and a red <b>LIVE</b> label shows beside
+    "Preview". Change a setting or pick another moment to preview that
+    instead. With scrolling text, only the message line follows.</p>
   <dl>
     <dt>Preview moment</dt>
     <dd>Shows the panel at another time: right now, 30 / 14 / 7 / 3 / 1 days

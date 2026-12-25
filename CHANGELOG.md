@@ -11,6 +11,11 @@ heading when the change is released.
 
 ### Added
 
+* **Live preview:** while the display is running and **Preview moment** is
+  **Right now**, the preview follows the matrix, copying the picture it shows
+  every 5 seconds, with a red **LIVE** label. Change a setting or pick another
+  moment to preview that instead. It adds almost no work for the Pi.
+
 * **Follow FPP's location & time zone** (Location, on by default) replaces
   the **Use FPP's location & time zone** button. While it's ticked, a
   location or time zone changed in FPP's settings is picked up and saved

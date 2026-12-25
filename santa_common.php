@@ -305,6 +305,37 @@ function fppsantatracker_status() {
     return fppsantatracker_run_json(array('--status'));
 }
 
+// What the running display last put on the matrix (live_frame.json, written
+// by the engine with each frame). Read straight from disk: the page asks
+// every few seconds, so no engine run is started for it.
+function fppsantatracker_live() {
+    $note = @json_decode(@file_get_contents(fppsantatracker_data_dir() . '/live_frame.json'), true);
+    if (!is_array($note) || !isset($note['pid'])) {
+        return array('ok' => true, 'live' => false);
+    }
+    // only while the copy that wrote it is still this plugin's engine
+    $pid = intval($note['pid']);
+    $cmd = $pid > 0 ? @file_get_contents("/proc/$pid/cmdline") : false;
+    if ($cmd === false || strpos($cmd, 'santa_tracker.py') === false) {
+        return array('ok' => true, 'live' => false);
+    }
+    $out = array('ok' => true, 'live' => true, 'png' => null);
+    foreach (array('text', 'when', 'model') as $k) {
+        $out[$k] = isset($note[$k]) ? (string)$note[$k] : '';
+    }
+    $out['width'] = isset($note['width']) ? intval($note['width']) : 0;
+    $out['height'] = isset($note['height']) ? intval($note['height']) : 0;
+    $img = isset($note['image']) ? (string)$note['image'] : '';
+    if (preg_match('/^santa_map_\d+_\d+\.png$/', $img)) {
+        $data = @file_get_contents(fppsantatracker_media_dir() . '/images/' . $img);
+        if ($data !== false && $data !== '') {
+            $out['png'] = base64_encode($data);
+            $out['image'] = $img;
+        }
+    }
+    return $out;
+}
+
 function fppsantatracker_http($method, $path, $body = null) {
     $opts = array('http' => array(
         'method' => $method,

@@ -57,6 +57,7 @@ PYTHON = sys.executable or "/usr/bin/python3"
 
 # Santa's route ships with the plugin (built by tools/make_route.py from
 # Natural Earth's public-domain list of cities); nothing is downloaded for it.
+LIVE_FILE = os.path.join(DATA_DIR, "live_frame.json")   # what the matrix shows, for the page
 ROUTE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "route.json")
 # Public-domain Natural Earth map data (1:50m), tried in this order.
 NE_SOURCES = [
@@ -1805,11 +1806,41 @@ def clear_matrix():
 
 
 _frame_gen = 0
+_shown_image = None         # file name of the picture last sent to the matrix
 
 
-def show_image(cv, duration):
+def write_live(st, image):
+    """Note what the matrix is showing (the picture's file name, or None for
+    scrolling text), so an open settings page can follow it live."""
+    try:
+        ensure_data_dir()
+        when = datetime.fromtimestamp(st["now_ms"] / 1000, tz=tz())
+        name, W, H = model_info()
+        tmp = LIVE_FILE + f".{os.getpid()}.tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump({"pid": os.getpid(), "image": image, "text": santa_message(st),
+                       "when": when.strftime("%a %b %d %Y, %I:%M %p").replace(" 0", " "),
+                       "model": name, "width": W, "height": H}, f)
+        os.chmod(tmp, 0o644)
+        own(tmp)
+        os.replace(tmp, LIVE_FILE)
+    except Exception:
+        pass
+
+
+def remove_live():
+    """Forget the live note if this copy wrote it."""
+    try:
+        with open(LIVE_FILE, encoding="utf-8") as f:
+            if json.load(f).get("pid") == os.getpid():
+                os.remove(LIVE_FILE)
+    except Exception:
+        pass
+
+
+def show_image(cv, duration, st=None):
     """Put a frame on the model. duration 0 = leave it up until replaced."""
-    global _frame_gen
+    global _frame_gen, _shown_image
     _frame_gen += 1
     name = f"santa_map_{os.getpid()}_{_frame_gen}.png"
     path = os.path.join(IMAGES_DIR, name)
@@ -1820,6 +1851,9 @@ def show_image(cv, duration):
     fpp_command("Overlay Model Effect", [
         model_info()[0], "Enabled", "Image", "None", "Center", "0",
         str(int(duration)), name])
+    _shown_image = name
+    if st is not None:
+        write_live(st, name)
     try:
         for fn in os.listdir(IMAGES_DIR):
             if fn.startswith("santa_map_") and fn.endswith(".png") and fn != name:
@@ -2321,7 +2355,7 @@ def main():
                             if png != shown:
                                 # handing back to the running display: keep the
                                 # last picture up until it draws its own, not dark
-                                show_image(cv, 0 if resume else max(0.0, end - time.time()) + 3)
+                                show_image(cv, 0 if resume else max(0.0, end - time.time()) + 3, st)
                                 shown = png
                             left = end - time.time()
                             if left <= 0.5:
@@ -2336,8 +2370,10 @@ def main():
                         # only reload the picture when it changes (reloading
                         # makes FPP blank the panel for a moment)
                         if png != last_png or time.time() - last_sent > 600:
-                            show_image(cv, 0)
+                            show_image(cv, 0, st)
                             last_png, last_sent = png, time.time()
+                        else:
+                            write_live(st, _shown_image)    # keep the time current
                         time.sleep(refresh)
                 except Exception as e:
                     log(f"Map error: {e}")
@@ -2351,6 +2387,7 @@ def main():
             wait = scroll_seconds(text)
             try:
                 show_text(text, wait)
+                write_live(st, None)
             except Exception as e:
                 log(f"FPP error: {e}")
                 wait = 30
@@ -2358,6 +2395,7 @@ def main():
             if a.once:
                 break
     finally:
+        remove_live()
         if note:
             _note_done.set()
             try:

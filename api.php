@@ -9,6 +9,7 @@ function getEndpointsfppsantatracker() {
         array('method' => 'POST', 'endpoint' => 'santa-save',    'callback' => 'fppsantatrackerSaveSettings'),
         array('method' => 'POST', 'endpoint' => 'santa-preview', 'callback' => 'fppsantatrackerPreview'),
         array('method' => 'GET',  'endpoint' => 'santa-status',  'callback' => 'fppsantatrackerStatus'),
+        array('method' => 'GET',  'endpoint' => 'santa-live',    'callback' => 'fppsantatrackerLive'),
         array('method' => 'POST', 'endpoint' => 'santa-run',     'callback' => 'fppsantatrackerAction'),
     );
 }
@@ -50,6 +51,11 @@ function fppsantatrackerPreview() {
 // GET santa-status
 function fppsantatrackerStatus() {
     return fppsantatrackerReply(function () { return fppsantatracker_status(); });
+}
+
+// GET santa-live: the picture the matrix is showing now, for the live preview
+function fppsantatrackerLive() {
+    return fppsantatrackerReply(function () { return fppsantatracker_live(); });
 }
 
 // POST santa-run   body: {"action": "start|stop|show|preview", "args": [...]}

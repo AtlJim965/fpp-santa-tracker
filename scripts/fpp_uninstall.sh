@@ -7,7 +7,8 @@
 #     first drew on it), and what the plugin drew on it
 #   - images/santa_map_*.png         map frames
 #   - plugindata/fpp-santa-tracker/  map cache, map retry note, status notes,
-#                                    saved model state, commands checksum
+#                                    live preview note, saved model state,
+#                                    commands checksum
 #   - logs/plugin-fpp-santa-tracker.log (and rotated copies)
 #   - the plugin's commands, which fppd keeps listing until it restarts
 # Kept on purpose: config/plugin.fpp-santa-tracker (your settings), so a

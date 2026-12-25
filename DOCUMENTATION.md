@@ -83,6 +83,16 @@ preview of your panel is on the right. Nothing is saved until you click
 **Save settings**, and nothing goes to the matrix until you press **Start
 Display** or **Show on matrix**.
 
+**Live preview:** while the display is running, **Preview moment** is **Right
+now** and nothing is unsaved, the preview shows the picture the matrix itself
+last got, with a red **LIVE** label beside "Preview". It checks every 5
+seconds and copies the matrix's picture rather than drawing a new one, so it
+adds almost no work for the Pi. Change a setting or pick another moment and
+it goes back to the normal preview; undo the change or pick **Right now**
+again and it follows the matrix again. With scrolling text only the message
+line follows, because FPP draws the scrolling text itself. It pauses while
+the browser tab is in the background.
+
 The buttons at the top:
 
 * **Start Display** - starts the running display. It shows "Starting..."
@@ -388,7 +398,7 @@ downloads:
 | Path | What it is |
 |---|---|
 | `config/plugin.fpp-santa-tracker` | Your settings. With **Follow FPP's location & time zone** on, the plugin updates the location and time zone here when they change in FPP. Kept on uninstall. |
-| `plugindata/fpp-santa-tracker/` | The saved map data, small status notes while the display runs, the overlay model's state from before the plugin first drew on it, and `map_retry_after.json` (when to retry a failed map download) |
+| `plugindata/fpp-santa-tracker/` | The saved map data, small status notes while the display runs, the overlay model's state from before the plugin first drew on it, `map_retry_after.json` (when to retry a failed map download) and `live_frame.json` (which picture the running display last sent, for the live preview; removed when it stops) |
 | `images/santa_map_*.png` | The current map picture, which FPP's overlay Image effect reads. Old frames are deleted automatically. |
 | `logs/plugin-fpp-santa-tracker.log` | The plugin's log (Status/Control > Logs) |
 
